@@ -14,7 +14,11 @@ import re
 STATE_WORDS = ("stance", "sway", "run", "sprint")
 # Names players use that FAT doesn't, by the starter's move name.
 COMMUNITY_NAMES = {"sinister slide": ("coward crouch",)}
+# The same for follow-ups. FAT's notes call the punish counter version of Alex's Dangerous Armbar "Spiral DDT".
+COMMUNITY_FOLLOWUP_NAMES = {"dangerous armbar": ("ddt",)}
 BUTTONS = ("lp", "mp", "hp", "lk", "mk", "hk")
+# FAT gives a follow-up's held version in the same row (Alex's Heavy Lariat starts up in "12(21)").
+HOLD_WORDS = frozenset(("hold", "held", "holding", "charge", "charged"))
 # Words that don't say which follow-up: property questions and glue.
 FILLER = frozenset((
     "a", "an", "the", "s", "is", "its", "whats", "what", "how", "fast", "of", "on", "for", "into", "to", "then",
@@ -61,6 +65,7 @@ def _name_words(row):
     words = set()
     for field in ("moveName", "cmnName"):
         words.update(_words(str(row.get(field) or "").split(">")[-1]))
+    words.update(COMMUNITY_FOLLOWUP_NAMES.get(_phrase(row.get("moveName")), ()))
     return words
 
 
@@ -89,6 +94,9 @@ def _starter_phrases(row, *, stance_named):
     move_words = move.split()
     if len(move_words) >= 2 and move_words[0] != "od":
         phrases.setdefault("".join(word[0] for word in move_words), 2)
+        # "alex prowler hp": the move name without its "Stance".
+        if move_words[-1] in STATE_WORDS:
+            phrases.setdefault(" ".join(move_words[:-1]), 2)
     for nickname in COMMUNITY_NAMES.get(move, ()):
         phrases[nickname] = 3
     words = set(move_words) | set(common.split())
@@ -148,6 +156,9 @@ def _steps(row):
 def _match_followups(followups, starter_command, words):
     keyed = [(row, _followup_keys(str(row.get("numCmd") or "")[len(starter_command):].lstrip(" >"))) for row in followups]
     key = _spec_key(words)
+    # A stance reached by holding down has no crouching buttons: "prowler 2hp" is its HP.
+    if key and re.fullmatch(r"2[lmh][pk]", key) and not any(key in keys for _, keys in keyed):
+        key = key[1:]
     if key:
         exact = [row for row, keys in keyed if key in keys]
         if exact:
@@ -186,7 +197,12 @@ def find_stance_rows(text_lower, rows):
     words = _spec(rest)
     if not words:
         return [starter]
-    return _match_followups(followups, str(starter.get("numCmd") or "").strip(), words)
+    command = str(starter.get("numCmd") or "").strip()
+    matched = _match_followups(followups, command, words)
+    if matched or not HOLD_WORDS.intersection(words):
+        return matched
+    unheld = [word for word in words if word not in HOLD_WORDS]
+    return _match_followups(followups, command, unheld) if unheld else [starter]
 
 
 def _character_key(name):

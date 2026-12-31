@@ -23,7 +23,7 @@ from bubbot.frame_data.sf6_character_aliases import (
     should_skip_keyword_input,
 )
 from bubbot.frame_data.sf6_character_stats import apply_stats_context, match_stat_keys_in_text
-from bubbot.frame_data.sf6_stance import apply_stance_rows
+from bubbot.frame_data.sf6_stance import HOLD_WORDS, apply_stance_rows
 from bubbot.frame_data.sf6_parser_helpers import collect_normal_notation_inputs
 from bubbot.frame_data.sf6_parser_helpers import normalize_button_word_notation
 from bubbot.frame_data.sf6_parser_helpers import normalize_charge_button_notation
@@ -38,7 +38,7 @@ from bubbot.frame_data.sf6_special_prompt_rules import (
     should_skip_ambiguous_special_key,
     should_skip_special_prompt_base,
 )
-from bubbot.utils.character_lookup import find_fuzzy_aliases_in_text
+from bubbot.utils.character_lookup import find_fuzzy_aliases_in_text, join_dotted_character_names
 from bubbot.utils.comparison_utils import SPLIT_RE, strip_comparison_terms
 from bubbot.utils.notation_match_utils import query_has_jump_motion_notation
 from bubbot.utils.text_utils import normalize_query_terms
@@ -64,7 +64,8 @@ def find_moves_in_text(deps, text, *, _in_comparison_split=False):
     check_punish = deps["check_punish"]
     """Extract character/move mentions and return context payload with mode."""
     found_data = []
-    text_lower = normalize_query_terms(strip_discord_mentions(text).lower())
+    text_lower = join_dotted_character_names(strip_discord_mentions(text).lower(), CHARACTER_ALIASES, FRAME_DATA.keys())
+    text_lower = normalize_query_terms(text_lower)
     # Shared typo normalization rewrites "stats" to "start"; SF6 has no bare
     # "start" move wording, so restore it for the stats-aware matching below.
     text_lower = re.sub(r"\bstart\b", "stats", text_lower)
@@ -1926,6 +1927,15 @@ def find_moves_in_text(deps, text, *, _in_comparison_split=False):
         if every_char_named_a_stance:
             tc_prompt_blocks = []
             special_prompt_blocks = []
+
+    # "alex hold lariat": FAT has no separate held row, but the move's own notes cover holding it.
+    if mentioned_chars and not (results or tc_prompt_blocks or special_prompt_blocks or _in_comparison_split):
+        unheld_tokens = [token for token in text_lower.split() if token.strip("()[],.") not in HOLD_WORDS]
+        if len(unheld_tokens) < len(text_lower.split()):
+            unheld_payload = find_moves_in_text(deps, " ".join(unheld_tokens), _in_comparison_split=True)
+            unheld_rows = unheld_payload["rows"]
+            if unheld_rows and all(re.search(r"\bheld\b", str(row.get("extraInfo", "")).lower()) for row in unheld_rows):
+                return unheld_payload
 
     if not wants_comparison:
         results = prefer_grounded_rows(results, text_lower)

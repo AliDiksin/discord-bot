@@ -48,6 +48,19 @@ class AliasAndDescriptionQueries(unittest.TestCase):
         payload = bot.find_moves_in_text("gief double lariat")
         self.assertEqual(["Double Lariat"], [row.get("moveName") for row in payload.get("rows", [])])
 
+    def test_alex_prowler_follow_ups_and_held_lariat(self):
+        for query, commands in {
+            "alex prowler 2hp hold": ["2PP > 5HP"], "alex prowler hp": ["2PP > 5HP"], "alex stance hold hp": ["2PP > 5HP"],
+            "al.ex hold lariat ((hold)": ["2PP > 5HP"], "alex charge lariat": ["2PP > 5HP"],
+            "alex prowler jab": ["2PP > 5LP"], "alex prowler ddt": ["2PP > 2LPLK"], "alex ddt": ["2PP > 2LPLK"],
+            "alex prowler 2lplk": ["2PP > 2LPLK"], "alex prowler hk hk": ["2PP > 5HK > 5HK"], "alex prowler startup": ["2PP"],
+            # Nearby requests that must not change.
+            "alex 2hp": ["2HP"], "alex 5hp hold": ["5HP (hold)"], "aki 2hp": ["2HP"], "chun crouch hp": ["2HP"],
+            "m.bison 5hp": ["5HP"], "ryu 5hp hold": [], "hold on alex is broken": [],
+        }.items():
+            with self.subTest(query=query):
+                self.assertEqual(commands, [row.get("numCmd") for row in bot.find_moves_in_text(query).get("rows", [])])
+
     def test_manon_63214_and_manege_dore_aliases(self):
         for prompt_query in ("manon 63214P", "<@123456789> manon 63214P", "manon hcb p", "manon manege dore", "manon menage dore"):
             with self.subTest(query=prompt_query):

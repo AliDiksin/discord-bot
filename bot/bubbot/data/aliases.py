@@ -1718,6 +1718,7 @@ COMMAND_JUMP_NORMAL_ALIASES = {
             "stance lplk": "hyper takedown",
             "stance 5lplk": "hyper takedown",
             "stance command grab": "dangerous armbar",
+            "ddt": "dangerous armbar",
             "stance 2lplk": "dangerous armbar",
             "stance 6p": "slashing elbow",
             "2pp 6p": "slashing elbow",

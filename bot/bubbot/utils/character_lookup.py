@@ -71,6 +71,18 @@ def find_fuzzy_aliases_in_text(text, aliases, valid_keys):
     return [match[0] for match in find_alias_positions_in_text(text, aliases, valid_keys)]
 
 
+def join_dotted_character_names(text, aliases, valid_keys):
+    """"al.ex 2hp" -> "alex 2hp": a stray dot inside a name. Names written with dots ("m.bison") stay as they are."""
+    names = {str(name).lower() for name in (*(valid_keys or ()), *(aliases or {}))}
+
+    def join(match):
+        word = match.group(0)
+        joined = word.replace(".", "")
+        return joined if len(joined) >= 3 and word not in names and joined in names else word
+
+    return re.sub(r"(?<![a-z0-9.])[a-z]+(?:\.[a-z]+)+(?![a-z0-9])", join, text)
+
+
 def text_mentions_alias(text, aliases, valid_keys):
     """Return True when text mentions any valid canonical key or alias."""
     return bool(find_alias_positions_in_text(text, aliases, valid_keys))

@@ -217,10 +217,16 @@ class HandOverTests(unittest.TestCase):
         return asyncio.run(sfstats_messages.hand_over(msg, bot_user_id=BUB, application_id=APP, session=session, bridge=Bridge(),
                                                       config=config))
 
-    def test_a_message_to_sf_stats_goes_to_the_web_app_as_routed(self):
+    def test_a_message_to_sf_stats_goes_to_the_web_app(self):
         session = FakeSession(FakeResponse(200, {"route": "sfstats", "handled": True, "intent": "custom"}))
         self.assertTrue(self.hand_over(message(f"<@{SFSTATS_USER}> who's my nemesis", mentions=[SFSTATS_USER]), session))
-        self.assertEqual(session.calls[0]["json"]["routed"], "sfstats")
+        self.assertEqual(session.calls[0]["json"]["addressed"], "sfstats")
+
+    def test_frame_data_is_handed_back_so_bub_shows_its_own_card(self):
+        # Marked as routed, the web app would answer it from its bundled copy of Bub instead.
+        session = FakeSession(FakeResponse(200, {"route": "bub", "handled": False, "reason": "framedata"}))
+        self.assertFalse(self.hand_over(message(f"<@{SFSTATS_USER}> alex blorp", mentions=[SFSTATS_USER]), session))
+        self.assertNotIn("routed", session.calls[0]["json"])
 
     def test_unanswered_failing_or_bub_messages_stay_with_bub(self):
         to_sfstats = message(f"<@{SFSTATS_USER}> most indian character", mentions=[SFSTATS_USER])
